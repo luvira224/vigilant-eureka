@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Color ratio log</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&display=swap">
+<style>
+:root{--bg:#EDEFF2;--surface:#fff;--ink:#12161C;--muted:#667085;--line:#DDE1E7;--soft:#F2F4F7;--warn:#B42318;--ring:rgba(18,22,28,.16);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1216;--surface:#171B21;--ink:#E8EBEF;--muted:#98A2B3;--line:#2A303A;--soft:#1F242C;--warn:#FF8A80;--ring:rgba(232,235,239,.22);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1216;--surface:#171B21;--ink:#E8EBEF;--muted:#98A2B3;--line:#2A303A;--soft:#1F242C;--warn:#FF8A80;--ring:rgba(232,235,239,.22);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+h1,h2,.add,.pt,.res,.scount b{font-family:"Bricolage Grotesque",system-ui,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 20px 72px}
+h1{font-size:clamp(28px,5vw,38px);line-height:1.1;margin:0;font-weight:700;letter-spacing:-.02em}
+h2{font-size:17px;margin:0;font-weight:700}
+.lede{margin:8px 0 24px;color:var(--muted);max-width:60ch}
+.sub,small{color:var(--muted)}
+small{display:block;font-size:13px;line-height:1.4}
+/* current batch strip */
+.strip{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.cell{aspect-ratio:1/1.2;border-radius:10px;border:1.5px dashed var(--line);display:grid;place-items:center;font:700 clamp(11px,2.6vw,16px) "Bricolage Grotesque",system-ui,sans-serif}
+.cell.on{border:0;box-shadow:inset 0 0 0 1px rgba(128,128,128,.3)}
+.cell.next{border-color:var(--muted)}
+.smeta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 22px}
+.scount{font-size:14px}
+.scount b{font-size:20px}
+/* layout */
+.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:20px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+/* controls */
+label{display:block;font-size:12.5px;font-weight:500;color:var(--muted);margin-bottom:6px}
+input,select,button,textarea{font:inherit;color:inherit}
+input[type=text],input[type=number],select,textarea{width:100%;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+textarea{height:auto;padding:10px 12px;resize:vertical;font-size:13px}
+select{-webkit-appearance:none;appearance:none;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 17px) 18px,calc(100% - 12px) 18px;background-size:5px 5px;background-repeat:no-repeat}
+input:hover,select:hover,textarea:hover{border-color:var(--muted)}
+:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
+input[type=color]{width:46px;height:42px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+.btn{height:42px;padding:0 20px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.btn:hover{opacity:.88}
+.ghost{height:34px;padding:0 13px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.ghost:hover{background:var(--soft)}
+.ghost.danger{color:var(--warn)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.x{flex:none;width:32px;height:32px;display:grid;place-items:center;border:0;background:transparent;border-radius:8px;color:var(--muted);cursor:pointer;font-size:18px;line-height:1}
+.x:hover{background:var(--soft);color:var(--ink)}
+.seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:0 12px;height:30px;border-radius:8px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.16)}
+.chip{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px 0 9px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;font-weight:500;cursor:pointer;max-width:100%}
+.chip:hover{background:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chips:empty{display:none}
+.sw{flex:none;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(128,128,128,.35)}
+.chip .sw{width:14px;height:14px}
+.f3{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-bottom:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tabs .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.tabs .cnt{opacity:.6;font-variant-numeric:tabular-nums}
+.tabs .ghost{height:32px;border-radius:999px}
+.ied{margin:0 0 14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.ied .row{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:12px;align-items:end;margin-bottom:12px}
+.srch{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.srch input{flex:1}
+.ir.lk .sw,.ir.lk .gi{opacity:.5}
+.logb:disabled{opacity:.55;cursor:not-allowed}
+input[type=number].qi{width:64px;height:34px;padding:0 4px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+li.gh{padding:12px 0 6px;border-top:0}
+li.gh+li{border-top:0}
+li.ir{gap:10px}
+.ghost.logb{height:34px;padding:0 16px;background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+.ghost.logb:hover{background:var(--ink);opacity:.88}
+select.sm{width:auto;max-width:200px;height:34px;font-size:13px;background-position:calc(100% - 17px) 14px,calc(100% - 12px) 14px}
+.f2{display:grid;grid-template-columns:minmax(0,1fr) 46px 88px;gap:12px;align-items:end;margin-bottom:14px}
+.note{font-size:13px;color:var(--muted);margin:10px 0 0}
+.note:empty{display:none}
+/* lists */
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+.gi{flex:1;min-width:0}
+li b{display:block;font-weight:600;line-height:1.35}
+.pt{flex:none;font-weight:700;font-size:16px;white-space:nowrap}
+.empty{display:block;color:var(--muted);text-align:center;padding:22px 0}
+.mixbar{display:flex;height:8px;border-radius:99px;overflow:hidden;margin-top:8px;box-shadow:inset 0 0 0 1px rgba(128,128,128,.25)}
+.mixbar i{display:block;min-width:3px}
+/* ratio */
+.head-line{font-size:18px;line-height:1.35;margin:0 0 4px;font-weight:600;font-family:"Bricolage Grotesque",system-ui,sans-serif}
+.cmp{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px 10px;align-items:center;margin:14px 0 4px}
+.cl{font-size:12.5px;font-weight:500;color:var(--muted)}
+.sbar{display:flex;gap:3px;height:36px}
+.sbar i{display:grid;place-items:center;min-width:6px;border-radius:8px;font:700 12px "Bricolage Grotesque",system-ui,sans-serif;white-space:nowrap;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(128,128,128,.28)}
+.sbar .none{flex:1;display:grid;place-items:center;border:1.5px dashed var(--line);border-radius:8px;font-size:13px;color:var(--muted)}
+#rlist{margin-top:16px}
+li.rr{display:block;padding:12px;border:0;background:var(--soft);border-radius:12px;margin-bottom:8px}
+li.rr:last-child{margin-bottom:0}
+.r1{display:flex;align-items:center;gap:10px}
+.r1 select{flex:1;min-width:0;height:40px;background-color:var(--surface)}
+.r1 .sw{width:22px;height:22px}
+.r2{display:flex;align-items:center;gap:12px;margin-top:10px;padding-left:32px}
+.pcw{position:relative;flex:none;width:84px}
+.pcw input{height:38px;padding:0 26px 0 10px;font-weight:600}
+.pcw span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
+.rnow{flex:1;min-width:0;font-size:13px;color:var(--muted)}
+.res{flex:none;display:inline-grid;place-items:center;height:32px;padding:0 14px;border-radius:999px;font:700 14px "Bricolage Grotesque",system-ui,sans-serif;white-space:nowrap}
+.res.need{background:var(--ink);color:var(--bg)}
+.res.ok{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font-weight:500}
+.res.idle{color:var(--muted);font-weight:500}
+.rfoot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)}
+/* saved batches */
+.sb{display:block;padding:0}
+.sb summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px 0}
+.sb summary::-webkit-details-marker{display:none}
+.sb summary::after{content:"";flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);margin:-3px 4px 0 0}
+.sb details[open] summary::after{transform:rotate(-135deg);margin-top:3px}
+.sb .gi>b{font-size:15px;font-variant-numeric:tabular-nums}
+.hl{padding:0 0 4px 2px}
+.hl li{padding:8px 0;border-top:0}
+.hf{display:flex;justify-content:flex-end;padding:4px 0 14px}
+.sb.new{animation:flash 1.4s ease-out}
+@keyframes flash{from{background:var(--soft)}to{background:transparent}}
+.data summary{list-style:none;cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.data summary::-webkit-details-marker{display:none}
+.data summary::after{content:"+";font-weight:400;color:var(--muted);font-size:20px;line-height:1}
+.data[open] summary::after{content:"\2212"}
+.data .body{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.pre{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* saved days */
+li.day{display:block;padding:0}
+li.day>details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px 0}
+li.day>details>summary::-webkit-details-marker{display:none}
+li.day>details>summary::after{content:"";flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);margin:-3px 4px 0 0}
+li.day>details[open]>summary::after{transform:rotate(-135deg);margin-top:3px}
+li.day>details>summary .gi>b{font-size:15px}
+ul.dbs{list-style:none;margin:0 0 8px;padding:0 0 0 12px;border-left:2px solid var(--line)}
+/* neat inventory + removable strip cells */
+.cell.on{cursor:pointer;padding:0}
+.cell.on.sel{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink);transform:translateY(-2px)}
+.sdet{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.sdet .sw{width:26px;height:26px}
+.sdet .gi{flex:1 1 180px}
+small.m{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px}
+.ip{display:inline-flex;align-items:center;gap:5px;padding:1px 9px 1px 7px;border-radius:999px;background:var(--soft);border:1px solid var(--line);font-size:12px;color:var(--ink);white-space:nowrap}
+.ip i{display:block;width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(128,128,128,.35)}
+#chips{margin-top:8px;max-height:128px;overflow-y:auto;padding:2px}
+.chips .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+li.ie{display:block;border:0;background:var(--soft);border-radius:12px;padding:14px;margin:6px 0}
+.ig{display:grid;grid-template-columns:minmax(0,1fr) 46px 84px;gap:10px}
+.ig .full{grid-column:1/-1}
+.cell.on:focus-visible{box-shadow:0 0 0 3px var(--ring)}
+.tabs{position:relative;flex-wrap:nowrap;overflow-x:auto;margin-bottom:10px;padding-bottom:8px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.tabs>*{flex:none;white-space:nowrap}
+.iact{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.iact .ghost{border-radius:999px}
+#ilist{max-height:min(62vh,560px);overflow-y:auto;padding-right:4px;overscroll-behavior:contain}
+li.gh{position:sticky;top:0;z-index:1;background:var(--surface)}
+/* toast */
+.tw{position:fixed;left:0;right:0;bottom:0;padding:0 14px calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none;z-index:40}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:14px;max-width:460px;padding:11px 14px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.toast button{border:0;background:transparent;color:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
+@media (max-width:820px){
+  .wrap{padding:18px 14px 80px}
+  .cols{display:flex;flex-direction:column;gap:16px}
+  .col{display:contents}
+  #p-log{order:1}#p-ratio{order:2}#p-batch{order:3}#p-inv{order:4}#p-saved{order:5}#p-data{order:6}
+  li.ir{flex-wrap:wrap;row-gap:8px}
+  select.sm{font-size:16px}
+  .panel{padding:18px 16px}
+  input[type=text],input[type=number],select,textarea{font-size:16px}
+  .r2{padding-left:0;gap:10px}
+  .x{width:36px;height:36px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Color ratio log</h1>
+<p class="lede">Log each item into an inventory with its color and attribute points. Every 10 entries save as a labeled batch, while the ratio keeps counting everything you’ve ever logged.</p>
+
+<section aria-label="Current batch">
+<div class="strip" id="strip"></div>
+<div class="sdet" id="sdet" hidden></div>
+<div class="smeta"><span class="scount" id="scount"></span><span class="sub" id="snote"></span><span style="flex:1"></span><button class="ghost" id="undo" type="button">Undo last</button></div>
+</section>
+
+<div class="cols">
+<div class="col">
+<section class="panel" id="p-log">
+<div class="head"><h2>Log an entry</h2></div>
+<div class="f3"><div><label for="iname">Item (optional)</label><input type="text" id="iname" maxlength="60" placeholder="Linen shirt" autocomplete="off"></div><div><label for="iinv">Inventory</label><select id="iinv"></select></div></div>
+<div class="f2">
+<div><label for="csel">Color</label><select id="csel" aria-label="Pick a logged color"></select><input type="text" id="cname" list="dl" maxlength="40" placeholder="New color name, e.g. Navy" autocomplete="off" style="margin-top:8px"></div>
+<div><label for="chex">Shade</label><input type="color" id="chex" value="#1F3A5F"></div>
+<div><label for="pts">Points</label><input type="number" id="pts" min="1" max="9999" value="1" inputmode="numeric"></div>
+</div>
+<datalist id="dl"></datalist>
+<button class="btn" id="add" type="button">Log entry</button>
+<p class="note" id="fmsg" role="status"></p>
+<p class="sub" id="gnote" style="margin:8px 0 0"></p>
+</section>
+<section class="panel" id="p-batch">
+<div class="head"><h2>This batch</h2><span class="sub" id="bsub"></span></div>
+<ul id="elist"></ul>
+</section>
+<section class="panel" id="p-inv">
+<div class="head"><h2>Inventory</h2><span class="sub" id="isub"></span></div>
+<p class="sub" style="margin:-6px 0 12px">Tap Log to add an item to your batch again, as often as you like.</p>
+<select id="isel" aria-label="Choose an inventory" style="margin-bottom:10px"></select>
+<div class="iact" id="iact"></div>
+<div class="ied" id="ied" hidden>
+<div class="row"><div><label for="ivn">Inventory name</label><input type="text" id="ivn" maxlength="40" placeholder="Main wardrobe" autocomplete="off"></div><div><label for="ivc">Color</label><input type="color" id="ivc" value="#12b886"></div></div>
+<div class="pre"><button class="btn" id="isv" type="button">Add inventory</button><button class="ghost" id="ix" type="button">Cancel</button><button class="ghost danger" id="idel" type="button" hidden>Delete</button></div>
+</div>
+<div class="srch"><input type="text" id="iq" placeholder="Search items or colors" aria-label="Search inventory" autocomplete="off"><div class="seg" role="group" aria-label="Inventory view"><button type="button" data-iv="list">List</button><button type="button" data-iv="color">By color</button></div></div>
+<ul id="ilist"></ul>
+</section>
+<details class="panel data" id="p-data"><summary>Backup</summary><div class="body">
+<textarea id="btxt" rows="4" spellcheck="false" aria-label="Backup text" placeholder="Export to fill this box, or paste a backup here and restore it."></textarea>
+<div class="pre"><button class="ghost" id="bexp" type="button">Export</button><button class="ghost" id="bimp" type="button">Restore</button><span style="flex:1"></span><button class="ghost danger" id="bclr" type="button">Clear everything</button></div>
+</div></details>
+</div>
+<div class="col">
+<section class="panel" id="p-ratio">
+<div class="head"><h2>Target ratio</h2></div>
+<select id="rset" aria-label="Ratio set" style="margin-bottom:10px"></select>
+<div class="iact" id="sact"></div>
+<div class="pre" id="sedit" hidden style="margin-bottom:14px"><input type="text" id="sname" maxlength="30" placeholder="Set name" style="flex:1;min-width:120px" autocomplete="off"><button class="ghost" id="ssave" type="button">Save</button><button class="ghost" id="scancel" type="button">Cancel</button></div>
+<p class="sub" style="margin:-6px 0 12px">Counts every entry you’ve logged, including saved batches.</p>
+<p class="head-line" id="rhint"></p>
+<div class="cmp"><span class="cl">Target</span><div class="sbar" id="tbar"></div><span class="cl">Now</span><div class="sbar" id="nbar"></div><span class="cl" id="acl">After</span><div class="sbar" id="abar"></div></div>
+<p class="sub" id="rplan" style="margin:10px 0 0"></p>
+<ul id="rlist"></ul>
+<div class="rfoot"><button class="ghost" id="addrow" type="button">+ Add color</button><span class="sub" id="rsum"></span></div>
+<p class="note" id="rother"></p>
+</section>
+<section class="panel" id="p-saved">
+<div class="head"><h2>Saved batches</h2><span class="sub" id="scnt"></span></div>
+<ul id="saved"></ul>
+</section>
+</div>
+</div>
+</div>
+<div class="tw"><div class="toast" id="toast" role="status" hidden></div></div>
+<script>
+(function(){
+const KEY="colorRatioLog.v1",LIMIT=10,HEX=/^#[0-9a-f]{6}$/i,WD=["SU","MO","TU","WE","TH","FR","SA"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const p2=n=>String(n).padStart(2,"0");
+const tm=ts=>{const d=new Date(ts),h=d.getHours();return(h%12||12)+":"+p2(d.getMinutes())+" "+(h<12?"AM":"PM")};
+const label=ts=>{const d=new Date(ts);return p2(d.getMonth()+1)+"."+p2(d.getDate())+"."+WD[d.getDay()]+" "+tm(ts)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const key=s=>String(s).trim().toLowerCase();
+const ik=e=>[e.inv,key(e.color),key(e.name||"")].join("|");
+const ink=h=>{const n=parseInt(h.slice(1),16);return(((n>>16)*299+(n>>8&255)*587+(n&255)*114)/1000)>150?"#12161C":"#fff"};
+const DEF=()=>[{c:"",p:60},{c:"",p:30},{c:"",p:10}];
+function ents(a,fx){return(Array.isArray(a)?a:[]).map(e=>e&&HEX.test(e.hex)&&e.color&&+e.pts>=1?{id:String(e.id||uid()),ts:+e.ts||Date.now(),name:String(e.name||"").slice(0,60),color:String(e.color).slice(0,40),hex:e.hex.toUpperCase(),pts:Math.min(Math.round(+e.pts),9999),inv:fx(e.inv)}:null).filter(Boolean)}
+function norm(o){
+  o=o&&typeof o==="object"?o:{};
+  const invs=(Array.isArray(o.invs)?o.invs:[]).slice(0,40).filter(v=>v&&v.id).map(v=>({id:String(v.id),name:String(v.name||"Inventory").slice(0,40),hex:HEX.test(v.hex)?v.hex.toUpperCase():"#4C6EF5"}));
+  if(!invs.length)invs.push({id:"main",name:"Main",hex:"#4C6EF5"});
+  const fx=id=>invs.some(v=>v.id===id)?id:invs[0].id,sel=x=>x==="all"||invs.some(v=>v.id===x)?x:"all";
+  const saved=(Array.isArray(o.saved)?o.saved:[]).map(b=>{const en=b&&ents(b.entries,fx);return en&&en.length?{id:String(b.id||uid()),ts:+b.ts||en[en.length-1].ts,label:String(b.label||label(+b.ts||Date.now())).slice(0,40),entries:en}:null}).filter(Boolean);
+  const nt=a=>(Array.isArray(a)?a:[]).slice(0,6).filter(Boolean).map(r=>({c:typeof r.c==="string"?r.c:"",p:Math.max(0,Math.min(100,Math.round(+r.p||0)))}));
+  const sets=(Array.isArray(o.sets)?o.sets:[]).slice(0,20).filter(x=>x&&x.id).map(x=>{const t=nt(x.target);return{id:String(x.id),name:String(x.name||"Set").slice(0,30),target:t.length?t:DEF()}});
+  if(!sets.length){const t=nt(o.target);sets.push({id:"default",name:"Default",target:t.length?t:DEF()})}
+  const set=sets.find(x=>x.id===o.setId)||sets[0];
+  const cur=ents(o.cur,fx).slice(0,LIMIT-1);
+  let items;
+  if(Array.isArray(o.items))items=o.items.slice(0,300).filter(v=>v&&HEX.test(v.hex)&&v.color).map(v=>({id:String(v.id||uid()),name:String(v.name||"").slice(0,60),color:String(v.color).slice(0,40),hex:v.hex.toUpperCase(),pts:Math.max(1,Math.min(Math.round(+v.pts)||1,9999)),inv:fx(v.inv)}));
+  else{items=[];const seen=new Set();cur.concat(...saved.map(b=>b.entries)).sort((a,b)=>b.ts-a.ts).forEach(e=>{const k=ik(e);if(!seen.has(k)){seen.add(k);items.push({id:uid(),name:e.name,color:e.color,hex:e.hex,pts:e.pts,inv:e.inv})}})}
+  return{cur,saved,items,target:set.target,sets,setId:set.id,invs,lastInv:fx(o.lastInv),scope:"all",isel:sel(o.isel),iview:o.iview==="color"?"color":"list"};
+}
+let S;try{S=norm(JSON.parse(localStorage.getItem(KEY)))}catch(e){S=norm(null)}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const commit=()=>{save();render()};
+const restore=prev=>{S=norm(JSON.parse(prev));commit()};
+const OPEN=new Set(),DAYS={};let newId=null,tt,selId=null,sMode=null,sArm=null,sT;
+function toast(t,undo){
+  const b=$("toast");b.innerHTML="<span>"+esc(t)+"</span>"+(undo?'<button type="button" id="tundo">Undo</button>':"");b.hidden=false;
+  if(undo)$("tundo").onclick=()=>{undo();b.hidden=true};
+  clearTimeout(tt);tt=setTimeout(()=>{b.hidden=true},6000);
+}
+const allEntries=()=>S.cur.concat(...S.saved.map(b=>b.entries));
+function known(){
+  const m=new Map();
+  allEntries().forEach(e=>{const k=key(e.color),g=m.get(k)||{k,name:e.color,hex:e.hex,pts:0,ts:0};g.pts+=e.pts;if(e.ts>=g.ts){g.ts=e.ts;g.hex=e.hex;g.name=e.color}m.set(k,g)});
+  return[...m.values()].sort((a,b)=>b.pts-a.pts);
+}
+function bar(list){
+  const by=new Map();list.forEach(e=>{const k=key(e.color),g=by.get(k)||{hex:e.hex,name:e.color,n:0};g.n+=e.pts;by.set(k,g)});
+  return[...by.values()].sort((a,b)=>b.n-a.n).map(g=>`<i style="flex:${g.n};background:${g.hex}" title="${esc(g.name)}, ${g.n} pts"></i>`).join("");
+}
+function fillTargets(k){
+  const used=new Set(S.target.map(r=>r.c).filter(Boolean));let ch=false;
+  S.target.forEach(r=>{if(!r.c){const c=k.find(x=>!used.has(x.k));if(c){r.c=c.k;used.add(c.k);ch=true}}});
+  if(ch)save();
+  return used;
+}
+function pushLog(e){
+  S.cur.push(e);let sealed=null;
+  if(S.cur.length>=LIMIT){sealed={id:uid(),ts:e.ts,label:label(e.ts),entries:S.cur};S.saved.unshift(sealed);S.cur=[];newId=sealed.id}
+  return sealed;
+}
+let G={on:false,ok:()=>true,names:[]};
+function gate(){
+  const have=new Map();allEntries().forEach(e=>have.set(key(e.color),(have.get(key(e.color))||0)+e.pts));
+  const act=S.target.filter(r=>r.c&&r.p>0),sumP=act.reduce((a,r)=>a+r.p,0),sumH=act.reduce((a,r)=>a+(have.get(r.c)||0),0);
+  if(!sumP)return{on:false,ok:()=>true,names:[],msg:""};
+  const N=sumH?Math.max(...act.map(r=>(have.get(r.c)||0)*sumP/r.p)):0;
+  const allow=new Set(act.filter(r=>!N||Math.ceil(N*r.p/sumP-(have.get(r.c)||0)-1e-9)>0).map(r=>r.c));
+  if(!allow.size)act.forEach(r=>allow.add(r.c));
+  const kn=known(),kk=new Set(kn.map(x=>x.k)),names=[...allow].map(c=>(kn.find(x=>x.k===c)||{name:c}).name);
+  return{on:true,ok:c=>allow.has(c)||!kk.has(c),names,msg:"Locked. Your ratio needs: "+names.join(", ")+"."};
+}
+function logItem(id){
+  const v=S.items.find(x=>x.id===id);if(!v)return;
+  const g=gate();if(!g.ok(key(v.color))){toast(g.msg);return}
+  const prev=JSON.stringify(S),pts=v.pts;
+  const sealed=pushLog({id:uid(),ts:Date.now(),name:v.name,color:v.color,hex:v.hex,pts,inv:v.inv});
+  S.lastInv=v.inv;commit();
+  toast(sealed?"Saved batch "+sealed.label:"Logged "+(v.name||v.color)+", "+S.cur.length+" of "+LIMIT+".",()=>restore(prev));
+}
+function logEntry(){
+  const color=$("cname").value.trim(),pts=Math.round(+$("pts").value),fm=$("fmsg");
+  if(!color){fm.textContent="Enter a color name.";$("cname").focus();return}
+  if(!(pts>=1)){fm.textContent="Points must be 1 or more.";$("pts").focus();return}
+  fm.textContent="";
+  const nm=$("iname").value.trim().slice(0,60),cl=color.slice(0,40),iv=$("iinv").value||S.invs[0].id;
+  const g=gate();if(!g.ok(key(cl))){fm.textContent=g.msg;return}
+  const e={id:uid(),ts:Date.now(),name:nm,color:cl,hex:$("chex").value.toUpperCase(),pts:Math.min(pts,9999),inv:iv};S.lastInv=e.inv;
+  if(!S.items.some(v=>ik(v)===ik(e)))S.items.unshift({id:uid(),name:e.name,color:e.color,hex:e.hex,pts:e.pts,inv:e.inv});
+  const sealed=pushLog(e);
+  $("iname").value="";$("pts").value=1;
+  commit();
+  if(sealed)toast("Saved batch "+sealed.label);
+  $("iname").focus();
+}
+let invEdit=null,Q="",delArm=null,delT,centerTab=false,itEdit=null;
+const invOf=id=>S.invs.find(v=>v.id===id)||S.invs[0];
+const invPill=id=>{const v=invOf(id);return`<span class="ip"><i style="background:${v.hex}"></i>${esc(v.name)}</span>`};
+const findEntry=id=>allEntries().find(e=>e.id===id);
+function removeEntry(id){S.cur=S.cur.filter(e=>e.id!==id);S.saved.forEach(b=>{b.entries=b.entries.filter(e=>e.id!==id)});S.saved=S.saved.filter(b=>b.entries.length)}
+function entryRow(e){
+  return`<li><span class="sw" style="background:${e.hex}"></span><div class="gi"><b>${esc(e.name||e.color)}</b><small class="m">${invPill(e.inv)}<span>${esc(e.color)}, ${tm(e.ts)}</span></small></div><span class="pt">${e.pts} pts</span><button class="x" type="button" data-del="${esc(e.id)}" aria-label="Delete this log">\u00d7</button></li>`;
+}
+function itemEditor(v){
+  const opts=S.invs.map(i=>`<option value="${esc(i.id)}"${i.id===v.inv?" selected":""}>${esc(i.name)}</option>`).join("");
+  return`<li class="ie" data-eid="${esc(v.id)}"><div class="ig"><div class="full"><label>Item (optional)</label><input type="text" data-e="name" maxlength="60" value="${esc(v.name)}" autocomplete="off"></div><div><label>Color</label><input type="text" data-e="color" list="dl" maxlength="40" value="${esc(v.color)}" autocomplete="off"></div><div><label>Shade</label><input type="color" data-e="hex" value="${v.hex.toLowerCase()}"></div><div><label>Points</label><input type="number" data-e="pts" min="1" max="9999" value="${v.pts}" inputmode="numeric"></div><div class="full"><label>Inventory</label><select data-e="inv">${opts}</select></div></div><div class="pre" style="margin-top:12px"><button class="ghost logb" type="button" data-es="${esc(v.id)}">Save</button><button class="ghost" type="button" data-ec>Cancel</button></div></li>`;
+}
+function saveItem(id){
+  const v=S.items.find(x=>x.id===id),li=[...document.querySelectorAll("li.ie")].find(l=>l.dataset.eid===id);if(!v||!li)return;
+  const g=f=>li.querySelector('[data-e="'+f+'"]').value;
+  const name=g("name").trim().slice(0,60),color=g("color").trim().slice(0,40),hex=g("hex").toUpperCase(),pts=Math.max(1,Math.min(9999,Math.round(+g("pts"))||1)),inv=S.invs.some(i=>i.id===g("inv"))?g("inv"):v.inv;
+  if(!color){toast("Enter a color name.");return}
+  if(S.items.some(x=>x.id!==id&&ik(x)===ik({inv,color,name}))){toast("That item already exists in this inventory.");return}
+  const prev=JSON.stringify(S);
+  v.name=name;v.color=color;v.hex=hex;v.pts=pts;v.inv=inv;itEdit=null;
+  commit();toast("Item updated. Past logs are unchanged.",()=>restore(prev));
+}
+function itemRow(v,times){
+  if(itEdit===v.id)return itemEditor(v);
+  const n=times.get(ik(v))||0;
+  const lk=!G.ok(key(v.color));
+  return`<li class="ir${lk?" lk":""}"><span class="sw" style="background:${v.hex}"></span><div class="gi"><b>${esc(v.name||v.color)}</b><small class="m">${invPill(v.inv)}<span>${esc(v.color)}, logged ${n}\u00d7</span></small></div><input type="number" class="qi" min="1" max="9999" value="${v.pts}" data-ep="${esc(v.id)}" aria-label="Points per log for ${esc(v.name||v.color)}" inputmode="numeric"><button class="ghost logb" type="button" data-lg="${esc(v.id)}"${lk?" disabled":""}>${lk?"Locked":"Log"}</button><button class="x" type="button" data-ei="${esc(v.id)}" aria-label="Edit item">\u270E</button><button class="x" type="button" data-di="${esc(v.id)}" aria-label="Remove from inventory">\u00d7</button></li>`;
+}
+function renderBatch(){
+  const n=S.cur.length;
+  $("bsub").textContent=n+" of "+LIMIT;
+  $("elist").innerHTML=n?S.cur.slice().reverse().map(entryRow).join(""):'<li class="empty">Nothing logged in this batch yet.</li>';
+}
+function renderInv(){
+  G=gate();
+  const q=Q.trim().toLowerCase(),times=new Map();
+  allEntries().forEach(e=>times.set(ik(e),(times.get(ik(e))||0)+1));
+  const list=S.items.filter(v=>(S.isel==="all"||v.inv===S.isel)&&(!q||(v.name+" "+v.color).toLowerCase().includes(q)));
+  const cnt=id=>S.items.filter(v=>id==="all"||v.inv===id).length;
+  $("isel").innerHTML=[{id:"all",name:"All inventories"}].concat(S.invs).map(v=>`<option value="${esc(v.id)}">${esc(v.name)} (${cnt(v.id)})</option>`).join("");
+  $("isel").value=S.isel;
+  $("iact").innerHTML='<button type="button" class="ghost" id="inew">+ New inventory</button>'+(S.isel!=="all"?'<button type="button" class="ghost" id="iedit">Edit</button>'+(S.invs.length>1?`<button type="button" class="ghost danger" id="ideli">${delArm===S.isel?"Tap again to delete":"Delete"}</button>`:""):"");
+  $("ied").hidden=invEdit===null;$("isv").textContent=invEdit==="new"?"Add inventory":"Save changes";$("idel").hidden=invEdit===null||invEdit==="new"||S.invs.length<2;$("idel").textContent=delArm&&delArm===invEdit?"Tap again to delete":"Delete";
+  document.querySelectorAll("[data-iv]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.iv===S.iview)));
+  let html;
+  if(!list.length)html=`<li class="empty">${S.items.length?"Nothing matches.":"Items you log appear here, ready to log again."}</li>`;
+  else if(S.iview==="color"){
+    const by=new Map();
+    list.forEach(v=>{const k2=key(v.color);if(!by.has(k2))by.set(k2,{hex:v.hex,name:v.color,items:[]});by.get(k2).items.push(v)});
+    html=[...by.values()].sort((a,b)=>b.items.length-a.items.length).map(g=>{const used=g.items.reduce((a,v)=>a+(times.get(ik(v))||0),0);return`<li class="gh"><span class="sw" style="background:${g.hex}"></span><div class="gi"><b>${esc(g.name)}</b><small>${g.items.length} ${g.items.length===1?"item":"items"}, logged ${used}\u00d7</small></div></li>`+g.items.map(v=>itemRow(v,times)).join("")}).join("");
+  }else if(S.isel==="all"&&S.invs.length>1){
+    html=S.invs.map(inv=>{const g=list.filter(v=>v.inv===inv.id);return g.length?`<li class="gh"><span class="sw" style="background:${inv.hex}"></span><div class="gi"><b>${esc(inv.name)}</b><small>${g.length} ${g.length===1?"item":"items"}</small></div></li>`+g.map(v=>itemRow(v,times)).join(""):""}).join("");
+  }else html=list.map(v=>itemRow(v,times)).join("");
+  $("ilist").innerHTML=html;
+  $("isub").textContent=list.length+(list.length===1?" item":" items");
+}
+function openIE(kind){
+  invEdit=kind;const v=kind==="new"?null:S.invs.find(x=>x.id===kind);
+  $("ivn").value=v?v.name:"";$("ivc").value=(v?v.hex:"#12B886").toLowerCase();renderInv();$("ivn").focus();
+}
+function render(){
+  const k=known(),used=fillTargets(k),n=S.cur.length;
+  G=gate();$("gnote").textContent=G.on?"Ratio gate: you can log "+G.names.join(", ")+" right now.":"";
+  if(selId&&!S.cur.some(e=>e.id===selId))selId=null;
+  $("dl").innerHTML=k.map(c=>`<option value="${esc(c.name)}">`).join("");
+  const cv=$("csel").value;
+  $("csel").innerHTML='<option value="">'+(k.length?"+ New color":"No logged colors yet")+'</option>'+k.map(c=>`<option value="${esc(c.k)}">${esc(c.name)}${G.ok(c.k)?"":" (locked)"}</option>`).join("");
+  $("csel").value=k.some(c=>c.k===cv)?cv:"";
+  $("csel").hidden=!k.length;$("cname").hidden=!!$("csel").value;
+  /* current batch */
+  $("strip").innerHTML=Array.from({length:LIMIT},(_,i)=>{const e=S.cur[i];return e?`<button type="button" class="cell on${e.id===selId?" sel":""}" data-se="${esc(e.id)}" style="background:${e.hex};color:${ink(e.hex)}" title="${esc(e.color)}, tap to view" aria-label="View ${esc(e.color)} entry" aria-pressed="${e.id===selId}"></button>`:`<div class="cell${i===n?" next":""}"></div>`}).join("");
+  const se=S.cur.find(e=>e.id===selId);$("sdet").hidden=!se;
+  $("sdet").innerHTML=se?`<span class="sw" style="background:${se.hex}"></span><div class="gi"><b>${esc(se.name||se.color)}</b><small class="m">${invPill(se.inv)}<span>${esc(se.color)}, ${se.pts} ${se.pts===1?"pt":"pts"}, ${tm(se.ts)}</span></small></div><button class="ghost danger" type="button" data-sdel="${esc(se.id)}">Delete entry</button><button class="ghost" type="button" data-sclose>Close</button>`:"";
+  $("scount").innerHTML=`<b>${n}</b> of ${LIMIT} logged`;
+  const left=LIMIT-n;$("snote").textContent=left+(left===1?" more entry":" more entries")+" until this batch saves"+(n?". Tap a color to see its entry.":"");
+  $("undo").disabled=!n;
+  renderBatch();renderInv();$("iinv").innerHTML=S.invs.map(v=>`<option value="${esc(v.id)}">${esc(v.name)}</option>`).join("");$("iinv").value=S.lastInv;
+  /* ratio */
+  const ents_=allEntries(),have=new Map();
+  ents_.forEach(e=>have.set(key(e.color),(have.get(key(e.color))||0)+e.pts));
+  const act=S.target.filter(r=>r.c&&r.p>0),sumP=act.reduce((a,r)=>a+r.p,0),sumH=act.reduce((a,r)=>a+(have.get(r.c)||0),0);
+  const N=sumP&&sumH?Math.max(...act.map(r=>(have.get(r.c)||0)*sumP/r.p)):0;
+  const name=c=>(k.find(x=>x.k===c)||{name:c}).name;
+  const adds=[];
+  S.target.sort((a,b)=>b.p-a.p);
+  const rows=S.target.map((r,i)=>{
+    const kc=k.find(x=>x.k===r.c),h=have.get(r.c)||0,on=!!(r.c&&r.p>0&&sumP);
+    return{r,i,kc,hex:kc?kc.hex:"#CCCCCC",h,on,cur:sumH&&on?h/sumH*100:0,tgt:on?r.p/sumP*100:0,add:N&&on?Math.max(0,Math.ceil(N*r.p/sumP-h-1e-9)):0};
+  });
+  rows.forEach(x=>{x.aft=N&&x.on?x.h+x.add:0});
+  const sumA=rows.reduce((a,x)=>a+x.aft,0);
+  rows.forEach(x=>{if(x.add>0)adds.push(x.add+(x.add===1?" pt":" pts")+" of "+name(x.r.c))});
+  const seg=f=>rows.filter(x=>f(x)>0).map(x=>`<i style="flex:${f(x).toFixed(2)};background:${x.hex};color:${ink(x.hex)}" title="${esc(name(x.r.c))}, ${Math.round(f(x))}%">${f(x)>=9?Math.round(f(x))+"%":""}</i>`).join("");
+  $("tbar").innerHTML=seg(x=>x.tgt)||'<span class="none">Pick colors and shares below.</span>';
+  $("nbar").innerHTML=seg(x=>x.cur)||'<span class="none">No matching entries yet.</span>';
+  $("abar").innerHTML=seg(x=>sumA?x.aft/sumA*100:0);
+  $("abar").hidden=$("acl").hidden=!adds.length;
+  $("rplan").textContent=adds.length?"Do that and your target colors go from "+sumH+" to "+sumA+" pts total, which lands on your target mix (see After).":"";
+  $("rlist").innerHTML=rows.map(({r,i,kc,hex,h,on,cur,add})=>{
+    const list=k.slice();if(r.c&&!kc)list.push({k:r.c,name:r.c});
+    const opts=list.map(c=>`<option value="${esc(c.k)}"${c.k===r.c?" selected":""}>${esc(c.name)}</option>`).join("")||'<option value="">Log a color first</option>';
+    const res=!N||!on?'<span class="res idle">\u2013</span>':add>0?`<span class="res need">+${add} ${add===1?"pt":"pts"}</span>`:'<span class="res ok" title="Nothing to add" aria-label="Nothing to add">\u2713</span>';
+    return`<li class="rr" data-i="${i}"><div class="r1"><span class="sw" style="background:${hex}"></span><select data-f="c" aria-label="Color ${i+1}">${opts}</select><button class="x" type="button" data-rx="${i}" aria-label="Remove color"${S.target.length<2?" disabled":""}>\u00d7</button></div><div class="r2"><div class="pcw"><input type="number" data-f="p" min="0" max="100" value="${r.p}" aria-label="Target share of color ${i+1}" inputmode="numeric"><span>%</span></div><span class="rnow">${on&&N?`${h} now \u2192 <b style="color:var(--ink)">${h+add} needed</b>`:`${h} pts now`}</span>${res}</div></li>`;
+  }).join("");
+  $("rhint").textContent=!k.length?"Log a few entries to compare your mix with a target.":!sumP?"Give at least one color a share above 0.":!sumH?"None of the target colors are in "+"your log"+" yet.":adds.length?"Add "+adds.join(", ")+".":"You\u2019re right on target.";
+  const tot=S.target.reduce((a,r)=>a+r.p,0);
+  $("rsum").textContent="Shares total "+tot+"%"+(tot===100?"":", counted relative to each other");
+  $("addrow").disabled=S.target.length>=6||!k.some(c=>!used.has(c.k));
+  const other=ents_.filter(e=>!act.some(r=>r.c===key(e.color))).reduce((a,e)=>a+e.pts,0);
+  $("rother").textContent=other?other+" pts in other colors are not counted here.":"";
+  $("rset").innerHTML=S.sets.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");$("rset").value=S.setId;
+  $("sact").innerHTML='<button class="ghost" type="button" id="snew">+ New set</button><button class="ghost" type="button" id="sren">Rename</button>'+(S.sets.length>1?`<button class="ghost danger" type="button" id="sdel">${sArm===S.setId?"Tap again to delete":"Delete"}</button>`:"");
+  $("sedit").hidden=!sMode;
+  /* saved */
+  $("scnt").textContent=S.saved.length?S.saved.length+(S.saved.length===1?" batch":" batches"):"";
+  const bli=b=>{
+    const tp=b.entries.reduce((a,e)=>a+e.pts,0);
+    return`<li class="sb${b.id===newId?" new":""}"><details data-id="${esc(b.id)}"${OPEN.has(b.id)?" open":""}><summary><div class="gi"><b>${esc(b.label)}</b><small>${b.entries.length} entries, ${tp} pts</small><div class="mixbar">${bar(b.entries)}</div></div></summary><ul class="hl">${b.entries.map(e=>`<li><span class="sw" style="background:${e.hex}"></span><div class="gi"><b>${esc(e.name||e.color)}</b><small class="m">${invPill(e.inv)}<span>${esc(e.color)}, ${tm(e.ts)}</span></small></div><span class="pt">${e.pts} pts</span><button class="x" type="button" data-del="${esc(e.id)}" aria-label="Delete this log">\u00d7</button></li>`).join("")}</ul><div class="hf"><button class="ghost danger" type="button" data-bd="${esc(b.id)}">Delete batch</button></div></details></li>`;
+  };
+  const dkey=ts=>{const d=new Date(ts);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())};
+  const groups=[];S.saved.forEach(b=>{const dk=dkey(b.ts),g=groups.find(x=>x.k===dk);if(g)g.b.push(b);else groups.push({k:dk,ts:b.ts,b:[b]})});
+  const today=dkey(Date.now()),yest=dkey(Date.now()-864e5);
+  $("saved").innerHTML=groups.length?groups.map(g=>{
+    const en=g.b.reduce((a,x)=>a+x.entries.length,0),tp=g.b.reduce((a,x)=>a+x.entries.reduce((q,e)=>q+e.pts,0),0);
+    const nm=g.k===today?"Today":g.k===yest?"Yesterday":new Date(g.ts).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"});
+    const open=g.k in DAYS?DAYS[g.k]:g.k===today;
+    return`<li class="day"><details data-day="${g.k}"${open?" open":""}><summary><div class="gi"><b>${nm}</b><small>${g.b.length} ${g.b.length===1?"batch":"batches"}, ${en} entries, ${tp} pts</small></div></summary><ul class="dbs">${g.b.map(bli).join("")}</ul></details></li>`;
+  }).join(""):'<li class="empty">Batches appear here once you log 10 entries.</li>';
+  newId=null;
+}
+/* events */
+$("add").onclick=logEntry;
+["iname","cname","pts"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")logEntry()}));
+$("csel").addEventListener("change",()=>{
+  const c=known().find(x=>x.k===$("csel").value);
+  if(c){$("cname").value=c.name;$("chex").value=c.hex.toLowerCase();$("cname").hidden=true;$("pts").focus()}
+  else{$("cname").value="";$("cname").hidden=false;$("cname").focus()}
+});
+$("ilist").addEventListener("change",ev=>{const t=ev.target,v=t.dataset.ep&&S.items.find(x=>x.id===t.dataset.ep);if(!v)return;v.pts=Math.max(1,Math.min(9999,Math.round(+t.value)||1));commit()});
+$("ilist").addEventListener("input",ev=>{const t=ev.target;if(t.dataset.e==="color"){const c=known().find(x=>x.k===key(t.value)),li=t.closest("li");if(c&&li)li.querySelector('[data-e="hex"]').value=c.hex.toLowerCase()}});
+$("cname").addEventListener("input",()=>{const c=known().find(x=>x.k===key($("cname").value));if(c)$("chex").value=c.hex.toLowerCase()});
+$("undo").onclick=()=>{if(!S.cur.length)return;const prev=JSON.stringify(S);S.cur.pop();commit();toast("Removed your last entry.",()=>restore(prev))};
+const curSet=()=>S.sets.find(x=>x.id===S.setId)||S.sets[0];
+$("rset").addEventListener("change",()=>{const x=S.sets.find(v=>v.id===$("rset").value);if(!x)return;S.setId=x.id;S.target=x.target;sMode=null;sArm=null;commit()});
+function saveSet(){
+  const nm=$("sname").value.trim().slice(0,30);if(!nm||!sMode)return;
+  if(sMode==="new"){
+    if(S.sets.length>=20){toast("You can keep up to 20 sets.");return}
+    const x={id:uid(),name:nm,target:S.target.map(r=>({c:r.c,p:r.p}))};S.sets.push(x);S.setId=x.id;S.target=x.target;
+  }else curSet().name=nm;
+  sMode=null;commit();
+}
+function askDelSet(){
+  if(S.sets.length<2)return;
+  if(sArm!==S.setId){sArm=S.setId;clearTimeout(sT);sT=setTimeout(()=>{sArm=null;render()},3000);render();return}
+  clearTimeout(sT);sArm=null;
+  const prev=JSON.stringify(S),gone=curSet();
+  S.sets=S.sets.filter(x=>x.id!==gone.id);S.setId=S.sets[0].id;S.target=S.sets[0].target;
+  commit();toast("Deleted set \u201c"+gone.name+"\u201d.",()=>restore(prev));
+}
+$("sact").addEventListener("click",ev=>{
+  const b=ev.target.closest("button");if(!b)return;
+  if(b.id==="snew"){sMode="new";$("sname").value="Set "+(S.sets.length+1);render();$("sname").focus();$("sname").select()}
+  else if(b.id==="sren"){sMode="ren";$("sname").value=curSet().name;render();$("sname").focus()}
+  else if(b.id==="sdel")askDelSet();
+});
+$("ssave").onclick=saveSet;
+$("scancel").onclick=()=>{sMode=null;render()};
+$("sname").addEventListener("keydown",e=>{if(e.key==="Enter")saveSet();else if(e.key==="Escape"){sMode=null;render()}});
+$("addrow").onclick=()=>{if(S.target.length<6){S.target.push({c:"",p:10});commit()}};
+$("rlist").addEventListener("change",ev=>{
+  const t=ev.target,li=t.closest("li"),r=li&&S.target[+li.dataset.i];if(!r||!t.dataset.f)return;
+  if(t.dataset.f==="c")r.c=t.value;else r.p=Math.max(0,Math.min(100,Math.round(+t.value||0)));
+  commit();
+});
+document.addEventListener("toggle",ev=>{const d=ev.target;if(d.dataset&&d.dataset.day)DAYS[d.dataset.day]=d.open;if(d.dataset&&d.dataset.id){if(d.open)OPEN.add(d.dataset.id);else OPEN.delete(d.dataset.id)}},true);
+document.addEventListener("click",ev=>{
+  const b=ev.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.del){const prev=JSON.stringify(S);removeEntry(d.del);commit();toast("Entry deleted.",()=>restore(prev))}
+  else if(d.bd){const prev=JSON.stringify(S),b2=S.saved.find(x=>x.id===d.bd);S.saved=S.saved.filter(x=>x.id!==d.bd);commit();toast("Deleted batch "+(b2?b2.label:"")+".",()=>restore(prev))}
+  else if(d.se){selId=selId===d.se?null:d.se;render()}
+  else if(d.sclose!==undefined){selId=null;render()}
+  else if(d.sdel){const prev=JSON.stringify(S);removeEntry(d.sdel);selId=null;commit();toast("Entry deleted.",()=>restore(prev))}
+  else if(d.ei){itEdit=d.ei;renderInv()}
+  else if(d.ec!==undefined){itEdit=null;renderInv()}
+  else if(d.es)saveItem(d.es);
+  else if(d.lg)logItem(d.lg);
+  else if(d.di){const prev=JSON.stringify(S);S.items=S.items.filter(v=>v.id!==d.di);commit();toast("Removed from inventory. Your logs stay.",()=>restore(prev))}
+  else if(d.iv){S.iview=d.iv;commit()}
+  else if(d.rx!==undefined&&S.target.length>1){S.target.splice(+d.rx,1);commit()}
+});
+$("bexp").onclick=()=>{const t=$("btxt");t.value=JSON.stringify(S);t.focus();t.select();toast("Backup is in the box. Copy it and keep it somewhere safe.")};
+$("bimp").onclick=()=>{
+  try{
+    const o=JSON.parse($("btxt").value);if(!o||(!Array.isArray(o.cur)&&!Array.isArray(o.saved)))throw 0;
+    const prev=JSON.stringify(S);S=norm(o);commit();toast("Backup restored.",()=>restore(prev));
+  }catch(e){toast("That text isn\u2019t a valid backup.")}
+};
+let armed=false,at;
+$("bclr").onclick=()=>{
+  const b=$("bclr");
+  if(!armed){armed=true;b.textContent="Tap again to erase";at=setTimeout(()=>{armed=false;b.textContent="Clear everything"},3000);return}
+  clearTimeout(at);armed=false;b.textContent="Clear everything";
+  const prev=JSON.stringify(S);S=norm(null);commit();toast("Everything cleared.",()=>restore(prev));
+};
+$("iact").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;if(b.id==="inew")openIE("new");else if(b.id==="iedit")openIE(S.isel);else if(b.id==="ideli")askDelInv(S.isel)});
+$("isel").addEventListener("change",()=>{const v=$("isel").value;S.isel=v;if(v!=="all")S.lastInv=v;itEdit=null;invEdit=null;commit()});
+$("iq").addEventListener("input",ev=>{Q=ev.target.value;renderInv()});
+$("iinv").addEventListener("change",()=>{S.lastInv=$("iinv").value;save()});
+$("ix").onclick=()=>{invEdit=null;renderInv()};
+$("isv").onclick=()=>{
+  const name=$("ivn").value.trim().slice(0,40),hex=$("ivc").value.toUpperCase();
+  if(!name){toast("Give the inventory a name.");return}
+  if(invEdit==="new"){if(S.invs.length>=40){toast("You can keep up to 40 inventories.");return}const v={id:uid(),name,hex};S.invs.push(v);S.isel=v.id;S.lastInv=v.id}
+  else{const v=S.invs.find(x=>x.id===invEdit);if(v){v.name=name;v.hex=hex}}
+  invEdit=null;commit();
+};
+function delInv(id){
+  if(S.invs.length<2)return;
+  const gone=S.invs.find(x=>x.id===id);if(!gone)return;
+  const prev=JSON.stringify(S);
+  S.cur=S.cur.filter(e=>e.inv!==id);
+  S.saved.forEach(b=>{b.entries=b.entries.filter(e=>e.inv!==id)});S.saved=S.saved.filter(b=>b.entries.length);
+  S.items=S.items.filter(v=>v.inv!==id);
+  S.invs=S.invs.filter(x=>x.id!==id);
+  if(S.isel===id)S.isel="all";if(S.scope===id)S.scope="all";if(S.lastInv===id)S.lastInv=S.invs[0].id;
+  invEdit=null;commit();toast("Deleted \u201c"+gone.name+"\u201d and its items and logs.",()=>restore(prev));
+}
+function askDelInv(id){
+  if(delArm!==id){delArm=id;clearTimeout(delT);delT=setTimeout(()=>{delArm=null;renderInv()},3000);renderInv();return}
+  clearTimeout(delT);delArm=null;delInv(id);
+}
+$("idel").onclick=()=>{if(invEdit&&invEdit!=="new")askDelInv(invEdit)};
+render();
+})();
+</script>
+</body>
+</html>
